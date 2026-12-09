@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini Notes App</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Mini Notes App</h1>
+
+    <form id="note-form">
+      <input type="text" id="title" placeholder="Note title" required>
+      <textarea id="description" placeholder="Note description" rows="4"></textarea>
+      <div class="form-buttons">
+        <button type="submit" id="submit-btn">Add Note</button>
+        <button type="button" id="cancel-btn" class="secondary hidden">Cancel</button>
+      </div>
+    </form>
+
+    <h2>Your Notes</h2>
+    <p id="empty-message" class="hidden">No notes yet. Add one above.</p>
+    <div id="notes-list"></div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
