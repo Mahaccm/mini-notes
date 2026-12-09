@@ -1,0 +1,25 @@
+# Files NOT uploaded by 'gcloud run deploy --source .' (keeps secrets, backups and build output out).
+.git
+.gitignore
+.gitattributes
+.idea
+.vscode
+.mvn/wrapper/maven-wrapper.jar
+target/
+HELP.md
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+service-account*.json
+*credentials*.json
+backups/
+*.dump
+*.sqlbak
+pgdata/
+frontend-tests/
+.DS_Store
+**/.DS_Store
+application-local-secrets.properties

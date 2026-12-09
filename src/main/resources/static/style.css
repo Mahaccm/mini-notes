@@ -105,3 +105,50 @@ button.danger {
     flex: 1;
   }
 }
+
+/* --- login, messages, pagination --- */
+.container.narrow {
+  max-width: 400px;
+}
+
+label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.9rem;
+}
+
+.topbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+.message {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.message.error {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.message button {
+  margin-left: 8px;
+}
+
+.pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

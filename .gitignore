@@ -31,3 +31,21 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Secrets, local data, test tooling (never commit / upload) ###
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+service-account*.json
+*credentials*.json
+backups/
+*.dump
+*.sqlbak
+pgdata/
+frontend-tests/node_modules/
+.DS_Store
+**/.DS_Store
+application-local-secrets.properties

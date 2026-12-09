@@ -1,0 +1,7 @@
+{
+  "name": "mini-notes-frontend-tests",
+  "private": true,
+  "description": "Dev-only checks for the plain JS frontend (not part of the deployed app).",
+  "scripts": { "test": "node --test" },
+  "devDependencies": { "jsdom": "^26.0.0" }
+}

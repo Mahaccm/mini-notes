@@ -8,22 +8,39 @@
 </head>
 <body>
   <div class="container">
+    <div class="topbar">
+      <span id="user-label"></span>
+      <button type="button" id="logout-btn" class="secondary">Log out</button>
+    </div>
     <h1>Mini Notes App</h1>
 
     <form id="note-form">
-      <input type="text" id="title" placeholder="Note title" required>
-      <textarea id="description" placeholder="Note description" rows="4"></textarea>
+      <input type="text" id="title" placeholder="Note title (max 200 characters)" maxlength="200" required>
+      <textarea id="description" placeholder="Note description (max 10,000 characters)" rows="4" maxlength="10000"></textarea>
       <div class="form-buttons">
         <button type="submit" id="submit-btn">Add Note</button>
         <button type="button" id="cancel-btn" class="secondary hidden">Cancel</button>
       </div>
     </form>
+    <div id="message" class="message hidden" role="status" aria-live="polite"></div>
 
     <h2>Your Notes</h2>
+    <p id="loading-message" class="hidden">Loading notes...</p>
+    <div id="error-box" class="message error hidden" role="alert">
+      <span id="error-text"></span>
+      <button type="button" id="retry-btn">Try again</button>
+    </div>
     <p id="empty-message" class="hidden">No notes yet. Add one above.</p>
     <div id="notes-list"></div>
+
+    <div id="pagination" class="pagination hidden">
+      <button type="button" id="prev-btn" class="secondary">Previous</button>
+      <span id="page-label"></span>
+      <button type="button" id="next-btn" class="secondary">Next</button>
+    </div>
   </div>
 
+  <script src="common.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

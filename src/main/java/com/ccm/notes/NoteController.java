@@ -1,9 +1,7 @@
 package com.ccm.notes;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-
+import org.slf4j.MDC;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -14,12 +12,20 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-// The 4 REST API endpoints. The frontend (script.js) calls these.
+import jakarta.validation.Valid;
+
+// The REST API. Every /api/notes route requires a logged-in session (see SecurityConfig).
+// NOTE: this is a single-account learning app. Notes are not owned by users.
+// Nothing here logs note titles or descriptions; the request logging filter records the note id.
 @RestController
 @RequestMapping("/api/notes")
 public class NoteController {
+
+    static final int DEFAULT_PAGE_SIZE = 20;
+    static final int MAX_PAGE_SIZE = 100;
 
     private final NoteRepository repository;
 
@@ -27,75 +33,48 @@ public class NoteController {
         this.repository = repository;
     }
 
-    // GET /api/notes -> all notes
+    // GET /api/notes?page=0&size=20 -> one page, newest first. size is capped at 100.
     @GetMapping
-    public List<Note> getNotes() {
-        System.out.println("\n[BACKEND]  GET /api/notes -> frontend is asking for all notes");
-        List<Note> notes = repository.findAll(Sort.by(Sort.Direction.DESC, "id"));
-        System.out.println("[DATABASE] SELECT -> found " + notes.size() + " note(s) in PostgreSQL");
-        return notes;
+    public NotePageResponse list(@RequestParam(name = "page", defaultValue = "0") int page,
+                                 @RequestParam(name = "size", defaultValue = "" + DEFAULT_PAGE_SIZE) int size) {
+        if (page < 0) {
+            throw new InvalidRequestException("page must be 0 or greater");
+        }
+        if (size < 1) {
+            throw new InvalidRequestException("size must be 1 or greater");
+        }
+        int effectiveSize = Math.min(size, MAX_PAGE_SIZE);
+        // id DESC is unique, so the order is fully deterministic (newest first).
+        var pageable = PageRequest.of(page, effectiveSize, Sort.by(Sort.Direction.DESC, "id"));
+        return NotePageResponse.from(repository.findAll(pageable));
     }
 
-    // POST /api/notes -> add a note
     @PostMapping
-    public ResponseEntity<?> addNote(@RequestBody Note input) {
-        System.out.println("\n[BACKEND]  POST /api/notes -> received from frontend: " + input.getTitle());
-        String title = clean(input.getTitle());
-        if (title.isEmpty()) {
-            System.out.println("[BACKEND]  Title is empty -> rejected (400), nothing saved");
-            return ResponseEntity.badRequest().body(Map.of("error", "Title is required"));
-        }
-
+    public ResponseEntity<NoteResponse> create(@Valid @RequestBody NoteRequest request) {
         Note note = new Note();
-        note.setTitle(title);
-        note.setDescription(clean(input.getDescription()));
+        note.setTitle(request.title());
+        note.setDescription(request.description());
         Note saved = repository.save(note);
-
-        System.out.println("[DATABASE] INSERT -> saved as new row with id = " + saved.getId());
-        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+        MDC.put("noteId", String.valueOf(saved.getId()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(NoteResponse.from(saved));
     }
 
-    // PUT /api/notes/{id} -> edit a note
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateNote(@PathVariable("id") Long id, @RequestBody Note input) {
-        System.out.println("\n[BACKEND]  PUT /api/notes/" + id + " -> received from frontend: " + input.getTitle());
-        String title = clean(input.getTitle());
-        if (title.isEmpty()) {
-            System.out.println("[BACKEND]  Title is empty -> rejected (400), nothing changed");
-            return ResponseEntity.badRequest().body(Map.of("error", "Title is required"));
-        }
-
-        Optional<Note> existing = repository.findById(id);
-        if (existing.isEmpty()) {
-            System.out.println("[DATABASE] UPDATE -> no row with id = " + id + " (404)");
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Note not found"));
-        }
-
-        Note note = existing.get();
-        note.setTitle(title);
-        note.setDescription(clean(input.getDescription()));
-        Note saved = repository.save(note);
-
-        System.out.println("[DATABASE] UPDATE -> row id = " + id + " changed");
-        return ResponseEntity.ok(saved);
+    public NoteResponse update(@PathVariable("id") Long id, @Valid @RequestBody NoteRequest request) {
+        MDC.put("noteId", String.valueOf(id));
+        Note note = repository.findById(id).orElseThrow(NoteNotFoundException::new);
+        note.setTitle(request.title());
+        note.setDescription(request.description());
+        return NoteResponse.from(repository.save(note));
     }
 
-    // DELETE /api/notes/{id} -> delete a note
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> deleteNote(@PathVariable("id") Long id) {
-        System.out.println("\n[BACKEND]  DELETE /api/notes/" + id + " -> frontend wants to delete it");
+    public ResponseEntity<Void> delete(@PathVariable("id") Long id) {
+        MDC.put("noteId", String.valueOf(id));
         if (!repository.existsById(id)) {
-            System.out.println("[DATABASE] DELETE -> no row with id = " + id + " (404)");
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Note not found"));
+            throw new NoteNotFoundException();
         }
-
         repository.deleteById(id);
-        System.out.println("[DATABASE] DELETE -> row id = " + id + " removed from PostgreSQL");
-        return ResponseEntity.ok(Map.of("message", "Note deleted"));
-    }
-
-    // Turns null into "" and removes extra spaces at the start and end
-    private String clean(String value) {
-        return value == null ? "" : value.trim();
+        return ResponseEntity.noContent().build();
     }
 }
