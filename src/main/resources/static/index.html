@@ -40,6 +40,22 @@
     </div>
   </div>
 
+  <dialog id="relogin-dialog" aria-labelledby="relogin-title" aria-describedby="relogin-text">
+    <form id="relogin-form">
+      <h2 id="relogin-title">Session expired — sign in again</h2>
+      <p id="relogin-text">Your unsaved note stays on this page. Refreshing or closing the page will lose it.</p>
+      <div id="relogin-error" class="message error hidden" role="alert"></div>
+      <label for="relogin-username">Username</label>
+      <input type="text" id="relogin-username" autocomplete="username" maxlength="100" required>
+      <label for="relogin-password">Password</label>
+      <input type="password" id="relogin-password" autocomplete="current-password" required>
+      <div class="form-buttons">
+        <button type="submit" id="relogin-btn">Sign in</button>
+        <button type="button" id="relogin-cancel" class="secondary">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="common.js"></script>
   <script src="script.js"></script>
 </body>

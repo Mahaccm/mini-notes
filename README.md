@@ -84,7 +84,7 @@ Optional local variables: `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `PORT`, `JPA_S
 
 ```bash
 ./mvnw test                                  # backend; needs an isolated PostgreSQL (see below)
-cd frontend-tests && npm install && npm test # frontend failure handling (jsdom, dev-only tooling)
+cd frontend-tests && npm ci && npm test      # frontend failure handling (jsdom, dev-only tooling)
 ```
 
 Backend tests **never use `notes_app`**. They need one of:
@@ -97,7 +97,8 @@ Backend tests **never use `notes_app`**. They need one of:
    ./mvnw test        # WARNING: the public schema of that database is wiped on each run
    ```
 
-With neither, the database tests are reported as **skipped** (not passed).
+With neither, the database tests are reported as **skipped** (not passed). If `TEST_DB_URL` is set but cannot be
+used, the build **fails**. The database must be empty on first use: one that already has other tables is refused.
 
 ## 3. API summary
 
@@ -201,6 +202,8 @@ request id, method, route pattern, status, duration and note id — never titles
 
 ## Known limits
 
+- If the session expires, a dialog lets you sign in again and your unsaved note stays in the page; nothing is
+  re-sent automatically. Drafts are **not** kept across a page refresh or closing the tab.
 - Single account, no signup, no password reset, no 2FA, no login rate-limiting, no per-user notes.
 - Double-click protection is in the browser only; the server does not implement idempotency (a request replayed by
   something other than this UI can still create a duplicate note).

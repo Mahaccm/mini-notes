@@ -19,6 +19,13 @@ const nextBtn = document.getElementById("next-btn");
 const pageLabel = document.getElementById("page-label");
 const logoutBtn = document.getElementById("logout-btn");
 const userLabel = document.getElementById("user-label");
+const reloginDialog = document.getElementById("relogin-dialog");
+const reloginForm = document.getElementById("relogin-form");
+const reloginUsername = document.getElementById("relogin-username");
+const reloginPassword = document.getElementById("relogin-password");
+const reloginError = document.getElementById("relogin-error");
+const reloginBtn = document.getElementById("relogin-btn");
+const reloginCancel = document.getElementById("relogin-cancel");
 
 const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 10000;
@@ -28,6 +35,13 @@ let editingId = null;
 let currentPage = 0; // 0-based
 // True while a save / delete / logout request is running. Stops duplicate requests.
 let busy = false;
+// Which pagination directions exist for the page on screen
+let pageInfo = { hasPrevious: false, hasNext: false };
+// Re-login dialog state. Nothing here (or in the form) is ever written to browser storage:
+// the unsaved draft lives only in the page and is lost if the page is refreshed or closed.
+let knownUsername = "";
+let loginPending = false;
+let reloginSucceeded = false;
 
 // ---------- small UI helpers ----------
 
@@ -42,19 +56,19 @@ function clearMessage() {
   messageBox.textContent = "";
 }
 
-let redirecting = false;
-function sessionExpired() {
-  if (redirecting) return;
-  redirecting = true;
-  window.location.assign("/login.html?expired=1");
+// The one place that decides what is enabled. While a request is pending the draft is locked,
+// so it cannot differ from what is being saved.
+function updateControls() {
+  [titleInput, descriptionInput, submitBtn, cancelBtn, logoutBtn, retryBtn]
+    .forEach((el) => (el.disabled = busy));
+  notesList.querySelectorAll("button").forEach((b) => (b.disabled = busy));
+  prevBtn.disabled = busy || !pageInfo.hasPrevious;
+  nextBtn.disabled = busy || !pageInfo.hasNext;
 }
 
-// Disable or enable every button that changes data while a request is pending.
 function setBusy(isBusy) {
   busy = isBusy;
-  submitBtn.disabled = isBusy;
-  logoutBtn.disabled = isBusy;
-  notesList.querySelectorAll("button").forEach((b) => (b.disabled = isBusy));
+  updateControls();
 }
 
 // ---------- loading the list ----------
@@ -71,9 +85,11 @@ async function loadNotes() {
     data = await Api.get(`${API_URL}?page=${currentPage}&size=${PAGE_SIZE}`);
   } catch (error) {
     loadingMessage.classList.add("hidden");
-    if (error.kind === "unauthorized") return sessionExpired();
-    errorText.textContent = error.message;
+    errorText.textContent = error.kind === "unauthorized"
+      ? "Your session expired. Sign in to load your notes."
+      : error.message;
     errorBox.classList.remove("hidden");
+    if (error.kind === "unauthorized") sessionExpired();
     return;
   }
   loadingMessage.classList.add("hidden");
@@ -86,11 +102,11 @@ async function loadNotes() {
 
   emptyMessage.classList.toggle("hidden", data.items.length > 0);
   data.items.forEach(renderNote);
+  pageInfo = { hasPrevious: data.hasPrevious, hasNext: data.hasNext };
+  updateControls(); // newly drawn buttons must stay disabled if a save is still pending
 
   if (data.totalPages > 1 || currentPage > 0) {
     pageLabel.textContent = `Page ${data.page + 1} of ${Math.max(1, data.totalPages)}`;
-    prevBtn.disabled = !data.hasPrevious;
-    nextBtn.disabled = !data.hasNext;
     pagination.classList.remove("hidden");
   }
 }
@@ -159,13 +175,21 @@ form.addEventListener("submit", async (event) => {
       await Api.post(API_URL, { json: note });
     }
   } catch (error) {
-    // Failed: keep what the user typed so nothing is lost, and say what went wrong.
+    // Failed: keep what the user typed (and edit mode) so nothing is lost, and say what went wrong.
+    let text = `Not saved: ${error.message}`;
+    if (error.kind === "notfound") {
+      text = "This note no longer exists. Cancel the edit and refresh the list.";
+    } else if (error.kind === "unauthorized") {
+      text = "Not saved: your session expired. Your draft is still here.";
+    } else if (error.kind === "forbidden") {
+      // Reloading would lose the draft, so just get a fresh security token instead.
+      await Api.refreshCsrf().catch(() => {});
+      text = "Not saved: the security token was out of date. Your draft is still here; save it again.";
+    }
     submitBtn.textContent = originalLabel;
     setBusy(false);
-    if (error.kind === "unauthorized") return sessionExpired();
-    showMessage(error.kind === "notfound"
-      ? "This note no longer exists. Cancel the edit and refresh the list."
-      : `Not saved: ${error.message}`, true);
+    showMessage(text, true);
+    if (error.kind === "unauthorized") sessionExpired();
     return;
   }
 
@@ -203,7 +227,10 @@ async function deleteNote(id, button) {
   } catch (error) {
     button.textContent = "Delete";
     setBusy(false);
-    if (error.kind === "unauthorized") return sessionExpired();
+    if (error.kind === "unauthorized") {
+      showMessage("Not deleted: your session expired.", true);
+      return sessionExpired();
+    }
     if (error.kind === "notfound") {
       showMessage("That note was already deleted.", true);
       loadNotes();
@@ -227,6 +254,7 @@ function resetForm() {
 }
 
 cancelBtn.addEventListener("click", () => {
+  if (busy) return;
   resetForm();
   clearMessage();
 });
@@ -256,17 +284,88 @@ logoutBtn.addEventListener("click", async () => {
   } catch (error) {
     logoutBtn.textContent = "Log out";
     setBusy(false);
-    if (error.kind === "unauthorized") return sessionExpired();
+    // Already signed out and the user asked to log out: the login page is what they want.
+    if (error.kind === "unauthorized") return window.location.assign("/login.html");
     showMessage(`Could not log out: ${error.message}`, true);
+  }
+});
+
+// ---------- session expired: sign in again without leaving the page ----------
+
+function sessionExpired() {
+  if (reloginDialog.open) return;
+  reloginSucceeded = false;
+  reloginError.classList.add("hidden");
+  reloginPassword.value = "";
+  if (knownUsername) reloginUsername.value = knownUsername;
+  reloginDialog.showModal();
+  (reloginUsername.value ? reloginPassword : reloginUsername).focus();
+}
+
+reloginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (loginPending) return;
+  loginPending = true;
+  reloginBtn.disabled = true;
+  reloginCancel.disabled = true;
+  reloginBtn.textContent = "Signing in...";
+  reloginError.classList.add("hidden");
+
+  try {
+    await Api.refreshCsrf(); // make sure there is a CSRF token to send with the login
+    await Api.post("/api/auth/login", {
+      form: { username: reloginUsername.value.trim(), password: reloginPassword.value },
+    });
+    // Login discards the old CSRF token. This request receives the new one and confirms the session.
+    const me = await Api.get("/api/auth/me");
+    showSignedInAs(me.username);
+    reloginSucceeded = true;
+  } catch (error) {
+    reloginError.textContent = error.kind === "unauthorized"
+      ? "Incorrect username or password."
+      : error.message;
+    reloginError.classList.remove("hidden");
+  }
+
+  reloginPassword.value = "";
+  loginPending = false;
+  reloginBtn.disabled = false;
+  reloginCancel.disabled = false;
+  reloginBtn.textContent = "Sign in";
+  if (!reloginSucceeded) return;
+
+  reloginDialog.close();
+  // The failed save/delete is NOT repeated automatically: the user decides.
+  const hasDraft = editingId !== null || titleInput.value || descriptionInput.value;
+  showMessage(hasDraft
+    ? `Signed in again. Your draft is still here: press "${submitBtn.textContent}" to save it.`
+    : "Signed in again. Repeat your last action if needed.", false);
+  loadNotes(); // reading the list again is safe; it does not touch the form
+});
+
+reloginCancel.addEventListener("click", () => reloginDialog.close());
+// Escape key: not while a login request is running
+reloginDialog.addEventListener("cancel", (event) => {
+  if (loginPending) event.preventDefault();
+});
+reloginDialog.addEventListener("close", () => {
+  reloginPassword.value = "";
+  if (!reloginSucceeded) {
+    showMessage("You are still signed out. Your draft is kept on this page but is not saved.", true);
   }
 });
 
 // ---------- start ----------
 
+function showSignedInAs(username) {
+  knownUsername = username;
+  userLabel.textContent = `Signed in as ${username}`;
+}
+
 async function showUser() {
   try {
     const me = await Api.get("/api/auth/me");
-    userLabel.textContent = `Signed in as ${me.username}`;
+    showSignedInAs(me.username);
   } catch (error) {
     if (error.kind === "unauthorized") sessionExpired();
     // other errors: the notes list will show its own error with a retry button

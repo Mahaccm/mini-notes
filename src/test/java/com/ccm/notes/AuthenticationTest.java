@@ -112,6 +112,35 @@ class AuthenticationTest extends AbstractDatabaseTest {
         mvc.perform(s.applyWithoutCsrfHeader(delete("/api/notes/1"))).andExpect(status().isForbidden());
     }
 
+    // The exact request sequence the in-page "sign in again" dialog uses.
+    @Test
+    void expiredSessionCanSignInAgainWithARefreshedCsrfToken() throws Exception {
+        Session old = login();
+        try (Connection c = TestDatabase.connection(); Statement st = c.createStatement()) {
+            st.execute("delete from spring_session"); // the session "expires"
+        }
+        mvc.perform(old.apply(post("/api/notes")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"draft\"}")).andExpect(status().isUnauthorized());
+        assertThat(notes.count()).isZero();
+
+        // 1. get a CSRF token (browser has none here), still carrying the dead session cookie
+        Cookie csrf = mvc.perform(get("/login.html").accept(MediaType.APPLICATION_JSON).cookie(old.session()))
+                .andExpect(status().isOk()).andReturn().getResponse().getCookie("XSRF-TOKEN");
+        // 2. sign in with the existing login endpoint
+        Cookie session = mvc.perform(post("/api/auth/login").cookie(old.session(), csrf)
+                        .header("X-XSRF-TOKEN", csrf.getValue())
+                        .param("username", TestDatabase.USERNAME_FOR_LOGIN)
+                        .param("password", TestDatabase.PASSWORD_FOR_LOGIN))
+                .andExpect(status().isOk()).andReturn().getResponse().getCookie("SESSION");
+        // 3. fetch the new token, then the user's explicit retry succeeds
+        Cookie fresh = mvc.perform(get("/api/auth/me").cookie(session)).andExpect(status().isOk())
+                .andReturn().getResponse().getCookie("XSRF-TOKEN");
+        assertThat(fresh.getValue()).isNotEmpty().isNotEqualTo(csrf.getValue());
+        mvc.perform(new Session(session, fresh).apply(post("/api/notes")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"draft\"}")).andExpect(status().isCreated());
+        assertThat(notes.count()).isEqualTo(1);
+    }
+
     @Test
     void noPermissiveCorsHeaders() throws Exception {
         Session s = login();

@@ -74,6 +74,9 @@
 
   window.Api = {
     ApiError,
+    // Any page request makes the server (re)issue the XSRF-TOKEN cookie if it is missing.
+    // /login.html is public, so this works with or without a session.
+    refreshCsrf: () => request("GET", "/login.html"),
     get: (url) => request("GET", url),
     post: (url, options) => request("POST", url, options),
     put: (url, options) => request("PUT", url, options),

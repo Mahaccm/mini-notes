@@ -50,9 +50,11 @@ test("HTTP 500 on list shows a generic error", async () => {
   assert.doesNotMatch(app.$("error-text").textContent, /PSQL|secret/);
 });
 
-test("expired session (401) sends the user to the login page", async () => {
+test("expired session (401) while loading shows the sign-in dialog without leaving the page", async () => {
   const app = await openNotes(() => response(401, { message: "Please log in" }));
-  assert.deepEqual(app.navigations, ["/login.html?expired=1"]);
+  assert.equal(app.$("relogin-dialog").open, true);
+  assert.deepEqual(app.navigations, []);
+  assert.equal(app.hidden("error-box"), false);
 });
 
 test("failed save keeps the typed text, shows the error, and never shows success", async () => {
@@ -165,14 +167,6 @@ test("deleting a note that is already gone reports it instead of success", async
   await settle();
   assert.match(app.$("message").textContent, /already deleted/);
   assert.equal(app.$("message").classList.contains("error"), true);
-});
-
-test("session expiring during a save redirects to login", async () => {
-  const app = await openNotes((c) => me(c) || (c.method === "POST" ? response(401, {}) : response(200, page([]))));
-  await fill(app, "x");
-  await submit(app);
-  assert.deepEqual(app.navigations, ["/login.html?expired=1"]);
-  assert.equal(app.$("title").value, "x");
 });
 
 test("note text is rendered as text, never as HTML", async () => {

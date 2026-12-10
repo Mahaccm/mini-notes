@@ -27,10 +27,18 @@ async function open(htmlFile, scripts, handler, { url = "http://localhost/" } = 
   const w = dom.window;
   const calls = [];
   const navigations = [];
+  // jsdom has no modal dialogs: minimal stand-in (the real <dialog> is the browser's job)
+  const proto = w.HTMLDialogElement.prototype;
+  proto.showModal = function () { this.setAttribute("open", ""); };
+  proto.close = function () {
+    if (!this.hasAttribute("open")) return;
+    this.removeAttribute("open");
+    this.dispatchEvent(new w.Event("close"));
+  };
   w.fetch = (u, opts = {}) => {
     const call = { url: u, method: opts.method || "GET", headers: opts.headers || {}, body: opts.body };
     calls.push(call);
-    try { return Promise.resolve(handler(call)); } catch (e) { return Promise.reject(e); }
+    try { return Promise.resolve(handler(call, w)); } catch (e) { return Promise.reject(e); }
   };
   w.confirm = () => true;
   w.scrollTo = () => {};
