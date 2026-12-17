@@ -27,7 +27,8 @@
     }
   }
 
-  // options.json: object sent as JSON; options.form: object sent as form fields (login)
+  // options.json: object sent as JSON; options.form: object sent as form fields (login);
+  // options.formData: a FormData (file upload)
   async function request(method, url, options) {
     const opts = options || {};
     const headers = { Accept: "application/json" };
@@ -37,6 +38,8 @@
       body = JSON.stringify(opts.json);
     } else if (opts.form) {
       body = new URLSearchParams(opts.form);
+    } else if (opts.formData) {
+      body = opts.formData; // file upload: the browser sets the multipart Content-Type itself
     }
     if (method !== "GET") {
       headers["X-XSRF-TOKEN"] = csrfToken();

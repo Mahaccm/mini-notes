@@ -65,8 +65,8 @@ class MigrationTest {
     void freshDatabaseGetsAllTables() throws Exception {
         schema = "fresh_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         var result = flyway(schema).migrate();
-        assertThat(result.migrationsExecuted).isEqualTo(3);
-        assertThat(tables()).contains("notes", "app_users", "spring_session", "spring_session_attributes",
+        assertThat(result.migrationsExecuted).isEqualTo(4);
+        assertThat(tables()).contains("notes", "app_users", "reports", "spring_session", "spring_session_attributes",
                 "flyway_schema_history");
         flyway(schema).validate();
         // migrating again does nothing
@@ -106,7 +106,7 @@ class MigrationTest {
                 .schemas(schema).defaultSchema(schema).locations("classpath:db/migration")
                 .baselineVersion("0").baselineOnMigrate(false).cleanDisabled(true).load();
         f.baseline();
-        assertThat(f.migrate().migrationsExecuted).isEqualTo(3);
+        assertThat(f.migrate().migrationsExecuted).isEqualTo(4);
         f.validate();
 
         assertThat(countNotes()).isEqualTo(3);
@@ -127,7 +127,7 @@ class MigrationTest {
             rs.next();
             assertThat(rs.getLong(1)).isEqualTo(4);
         }
-        assertThat(tables()).contains("notes", "app_users", "spring_session", "spring_session_attributes");
+        assertThat(tables()).contains("notes", "app_users", "reports", "spring_session", "spring_session_attributes");
     }
 
     private int countNotes() throws SQLException {

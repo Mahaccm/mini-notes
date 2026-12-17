@@ -46,12 +46,17 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
             Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
             String route = pattern != null ? pattern.toString() : "(unmatched)";
             String noteId = MDC.get("noteId");
+            String reportId = MDC.get("reportId");
             boolean probe = request.getRequestURI().startsWith("/actuator/health");
             String line = "request method={} route={} status={} durationMs={}"
-                    + (noteId != null ? " noteId={}" : "") + " requestId={}";
-            Object[] args = noteId != null
-                    ? new Object[] {request.getMethod(), route, response.getStatus(), ms, noteId, requestId}
-                    : new Object[] {request.getMethod(), route, response.getStatus(), ms, requestId};
+                    + (noteId != null ? " noteId={}" : "") + (reportId != null ? " reportId={}" : "")
+                    + " requestId={}";
+            java.util.List<Object> list = new java.util.ArrayList<>(java.util.List.of(
+                    request.getMethod(), route, response.getStatus(), ms));
+            if (noteId != null) list.add(noteId);
+            if (reportId != null) list.add(reportId);
+            list.add(requestId);
+            Object[] args = list.toArray();
             if (probe) {
                 log.debug(line, args);
             } else {
