@@ -3,6 +3,9 @@ package com.ccm.notes;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.ccm.notes.reports.ReportFileMissingException;
+import com.ccm.notes.reports.ReportNotFoundException;
+import com.ccm.notes.reports.StorageNotConfiguredException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
@@ -53,6 +57,27 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ResponseEntity<Object> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         return body(HttpStatus.BAD_REQUEST, "Invalid value for parameter '" + ex.getName() + "'", Map.of());
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return body(HttpStatus.BAD_REQUEST, "The file is larger than 10 MB", Map.of());
+    }
+
+    @ExceptionHandler(ReportNotFoundException.class)
+    ResponseEntity<Object> handleReportNotFound(ReportNotFoundException ex) {
+        return body(HttpStatus.NOT_FOUND, "Report not found", Map.of());
+    }
+
+    @ExceptionHandler(ReportFileMissingException.class)
+    ResponseEntity<Object> handleReportFileMissing(ReportFileMissingException ex) {
+        return body(HttpStatus.NOT_FOUND, "The file is missing from storage", Map.of());
+    }
+
+    @ExceptionHandler(StorageNotConfiguredException.class)
+    ResponseEntity<Object> handleStorageNotConfigured(StorageNotConfiguredException ex) {
+        return body(HttpStatus.SERVICE_UNAVAILABLE, "File storage is not configured on this server", Map.of());
     }
 
     @ExceptionHandler(NoteNotFoundException.class)

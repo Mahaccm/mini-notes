@@ -31,6 +31,7 @@
 		<!-- Cloud SQL Java Connector (postgres-socket-factory). 1.31.2 was built against
 		     PostgreSQL JDBC 42.7.14, the same version Spring Boot 4.2.0 manages. -->
 		<cloud-sql-connector.version>1.31.2</cloud-sql-connector.version>
+		<google-cloud-storage.version>2.82.0</google-cloud-storage.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -79,6 +80,13 @@
 			<artifactId>postgres-socket-factory</artifactId>
 			<version>${cloud-sql-connector.version}</version>
 			<scope>runtime</scope>
+		</dependency>
+		<!-- Google Cloud Storage client for Patient Reports. Uses Application Default Credentials
+		     (the Cloud Run service identity); no key files. Only used when GCS_BUCKET is set. -->
+		<dependency>
+			<groupId>com.google.cloud</groupId>
+			<artifactId>google-cloud-storage</artifactId>
+			<version>${google-cloud-storage.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

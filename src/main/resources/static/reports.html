@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Patient Reports</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <a href="index.html">Back to notes</a>
+    </div>
+    <h1>Patient Reports</h1>
+
+    <form id="upload-form">
+      <input type="text" id="clinic-id" placeholder="Clinic ID" maxlength="40" pattern="[A-Za-z0-9_\-]{1,40}" required>
+      <input type="text" id="patient-id" placeholder="Patient ID" maxlength="40" pattern="[A-Za-z0-9_\-]{1,40}" required>
+      <input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png" required>
+      <p class="hint">IDs: letters, digits, hyphen, underscore (max 40). Files: PDF, JPG or PNG, up to 10 MB.</p>
+      <div class="form-buttons">
+        <button type="submit" id="upload-btn">Upload report</button>
+      </div>
+    </form>
+    <div id="message" class="message hidden" role="status" aria-live="polite"></div>
+
+    <h2>Reports</h2>
+    <form id="filter-form">
+      <input type="text" id="filter-clinic" placeholder="Filter by clinic ID (leave empty for all)" maxlength="40">
+      <div class="form-buttons"><button type="submit" class="secondary">Filter</button></div>
+    </form>
+    <p id="empty-message" class="hidden">No reports found.</p>
+    <div id="reports-list"></div>
+
+    <h2>Storage Usage</h2>
+    <table id="usage-table">
+      <thead>
+        <tr>
+          <th><button type="button" class="secondary sort-btn" data-sort="clinicId">Clinic ID</button></th>
+          <th><button type="button" class="secondary sort-btn" data-sort="fileCount">Files</button></th>
+          <th><button type="button" class="secondary sort-btn" data-sort="totalMb">Total MB</button></th>
+        </tr>
+      </thead>
+      <tbody id="usage-body"></tbody>
+    </table>
+    <p id="usage-empty" class="hidden">No files stored yet.</p>
+  </div>
+
+  <script src="common.js"></script>
+  <script src="reports.js"></script>
+</body>
+</html>
