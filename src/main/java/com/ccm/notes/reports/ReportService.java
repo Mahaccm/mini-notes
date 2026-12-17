@@ -9,6 +9,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
@@ -25,9 +27,30 @@ public class ReportService {
     private final ReportRepository repository;
     private final ObjectProvider<ReportStorage> storageProvider;
 
+    private final Double clinicLimitMb; // null = no limit configured: the check is skipped
+
     public ReportService(ReportRepository repository, ObjectProvider<ReportStorage> storageProvider) {
+        this(repository, storageProvider, null);
+    }
+
+    @Autowired
+    public ReportService(ReportRepository repository, ObjectProvider<ReportStorage> storageProvider,
+            @Value("${app.reports.clinic-limit-mb:}") String clinicLimitMb) {
         this.repository = repository;
         this.storageProvider = storageProvider;
+        this.clinicLimitMb = parseLimit(clinicLimitMb);
+    }
+
+    private static Double parseLimit(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return Double.valueOf(value.trim());
+        } catch (NumberFormatException e) {
+            log.info("CLINIC_LIMIT_MB is not a number, storage limit check is off");
+            return null;
+        }
     }
 
     private ReportStorage storage() {
@@ -71,7 +94,25 @@ public class ReportService {
         MDC.put("reportId", String.valueOf(saved.getId()));
         log.info("report uploaded reportId={} clinicId={} patientId={} sizeBytes={}",
                 saved.getId(), clinicId, patientId, content.length);
+        warnIfOverClinicLimit(clinicId);
         return ReportResponse.from(saved);
+    }
+
+    // Never lets a problem here fail the upload: the file is already stored and saved.
+    private void warnIfOverClinicLimit(String clinicId) {
+        if (clinicLimitMb == null) {
+            return;
+        }
+        try {
+            long usedBytes = repository.totalBytesForClinic(clinicId);
+            if (usedBytes > clinicLimitMb * BYTES_PER_MB) {
+                log.warn("STORAGE_LIMIT_EXCEEDED clinicId={} usedMb={} limitMb={}", clinicId,
+                        String.format(Locale.ROOT, "%.2f", usedBytes / BYTES_PER_MB),
+                        String.format(Locale.ROOT, "%.2f", clinicLimitMb));
+            }
+        } catch (RuntimeException e) {
+            log.info("storage limit check skipped clinicId={}", clinicId);
+        }
     }
 
     public List<ReportResponse> list(String clinicId) {
